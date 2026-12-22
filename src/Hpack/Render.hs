@@ -44,7 +44,7 @@ import           Control.Monad.Reader
 
 import           Hpack.Config
 import           Hpack.Render.Hints
-import           Hpack.Render.Dsl hiding (RenderSettings(..), defaultRenderSettings, sortFieldsBy)
+import           Hpack.Render.Dsl hiding (RenderSettings(..), defaultRenderSettings)
 import qualified Hpack.Render.Dsl as Dsl
 
 data RenderEnv = RenderEnv {
@@ -77,7 +77,7 @@ renderPackageWith RenderSettings{..} headerFieldsAlignment existingFieldOrder se
     }
 
     chunks :: [String]
-    chunks = map unlines . filter (not . null) . map (render settings 0) $ sortStanzaFields sectionsFieldOrder stanzas
+    chunks = map unlines . filter (not . null) . map (render settings 0 . importsFirst) $ sortStanzaFields sectionsFieldOrder stanzas
 
     header :: [String]
     header = concatMap (render settings {Dsl.renderSettingsFieldAlignment = headerFieldsAlignment} 0) packageFields
@@ -152,6 +152,21 @@ sortStanzaFields sectionsFieldOrder = go
       [] -> []
       Stanza name fields : xs | Just fieldOrder <- lookup name sectionsFieldOrder -> Stanza name (sortFieldsBy fieldOrder fields) : go xs
       x : xs -> x : go xs
+
+-- Cabal only accepts imports of common stanzas at the beginning of a section
+-- or conditional.
+importsFirst :: Element -> Element
+importsFirst = \ case
+  Stanza name fields -> Stanza name . map importsFirst $ imports ++ others
+    where
+      (imports, others) = partition isImport fields
+  Group a b -> Group (importsFirst a) (importsFirst b)
+  element -> element
+  where
+    isImport :: Element -> Bool
+    isImport = \ case
+      Field "import" _ -> True
+      _ -> False
 
 renderSourceRepository :: SourceRepository -> Element
 renderSourceRepository SourceRepository{..} = Stanza "source-repository head" [
@@ -427,6 +442,3 @@ renderPaths = LineSeparatedList . map renderPath
 
     needsQuoting :: FilePath -> Bool
     needsQuoting = any (\x -> isSpace x || x == ',')
-
-sortFieldsBy :: [String] -> [Element] -> [Element]
-sortFieldsBy existingFieldOrder = Dsl.sortFieldsBy ("import" : existingFieldOrder)

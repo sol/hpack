@@ -2,6 +2,8 @@
   - Infer `cabal-version: 3.4` (rather than `cabal-version: 3.0`) when a section
     has sublibraries as dependencies. Make the same inference when custom setup
     has such dependencies.
+  - Always render a verbatim `import` as the first field of a section or
+    conditional, not only when there already is a `.cabal` file (see #522)
 
 ## Changes in 0.39.6
   - Add support for top-level field `codeberg`

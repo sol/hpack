@@ -157,6 +157,57 @@ spec = do
           , "  ghc-options: -Wall -Werror"
           ]
 
+    context "with a verbatim import" $ do
+      let
+        import_ = VerbatimObject [("import", VerbatimString "bar")]
+        package_ = package {packageExecutables = [("foo", executable {sectionVerbatim = [import_]})]}
+
+      it "renders the import first" $ do
+        renderPackage_ package_ `shouldBe` unlines [
+            "name: foo"
+          , "version: 0.0.0"
+          , "build-type: Simple"
+          , ""
+          , "executable foo"
+          , "  import: bar"
+          , "  main-is: Main.hs"
+          , "  default-language: Haskell2010"
+          ]
+
+      it "renders the import before any new fields" $ do
+        renderPackageWith defaultRenderSettings 0 [] [("executable foo", ["default-language"])] package_ `shouldBe` unlines [
+            "name: foo"
+          , "version: 0.0.0"
+          , "build-type: Simple"
+          , ""
+          , "executable foo"
+          , "  import: bar"
+          , "  main-is: Main.hs"
+          , "  default-language: Haskell2010"
+          ]
+
+      it "renders the import first within conditionals" $ do
+        let
+          conditional = Conditional "os(windows)" (section_ "Win32") (Just $ section_ "unix")
+          section_ name = (section $ Executable Nothing [] []) {sectionDependencies = deps [name], sectionVerbatim = [import_]}
+        renderPackage_ package {packageExecutables = [("foo", executable {sectionConditionals = [conditional]})]} `shouldBe` unlines [
+            "name: foo"
+          , "version: 0.0.0"
+          , "build-type: Simple"
+          , ""
+          , "executable foo"
+          , "  main-is: Main.hs"
+          , "  default-language: Haskell2010"
+          , "  if os(windows)"
+          , "    import: bar"
+          , "    build-depends:"
+          , "        Win32"
+          , "  else"
+          , "    import: bar"
+          , "    build-depends:"
+          , "        unix"
+          ]
+
     context "when rendering executable section" $ do
       it "includes dependencies" $ do
         let dependencies = Dependencies
